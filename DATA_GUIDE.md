@@ -104,9 +104,9 @@ This project predicts whether a Home Credit client will repay a loan. The target
 | `REG_CITY_NOT_WORK_CITY` | Flag if client's permanent address does not match work address (1=different, 0=same, at city level) |  |
 | `LIVE_CITY_NOT_WORK_CITY` | Flag if client's contact address does not match work address (1=different, 0=same, at city level) |  |
 | `ORGANIZATION_TYPE` | Type of organization where client works |  |
-| `EXT_SOURCE_1` | Normalized score from external data source | normalized |
-| `EXT_SOURCE_2` | Normalized score from external data source | normalized |
-| `EXT_SOURCE_3` | Normalized score from external data source | normalized |
+| `EXT_SOURCE_1` | Normalized score from external data source (creditworthiness score.) | normalized |
+| `EXT_SOURCE_2` | Normalized score from external data source(creditworthiness score.) | normalized |
+| `EXT_SOURCE_3` | Normalized score from external data source(creditworthiness score.) | normalized |
 | `APARTMENTS_AVG` | Normalized information about building where the client lives, What is average (_AVG suffix), modus (_MODE suffix), median (_MEDI suffix) apartment size, common area, living area, age of building, number of elevators, number of entrances, state of the building, number of floor | normalized |
 | `BASEMENTAREA_AVG` | Normalized information about building where the client lives, What is average (_AVG suffix), modus (_MODE suffix), median (_MEDI suffix) apartment size, common area, living area, age of building, number of elevators, number of entrances, state of the building, number of floor | normalized |
 | `YEARS_BEGINEXPLUATATION_AVG` | Normalized information about building where the client lives, What is average (_AVG suffix), modus (_MODE suffix), median (_MEDI suffix) apartment size, common area, living area, age of building, number of elevators, number of entrances, state of the building, number of floor | normalized |
