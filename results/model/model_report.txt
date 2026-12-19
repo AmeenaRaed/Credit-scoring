@@ -79,6 +79,8 @@ Results:
   Train AUC (at 390 trees)      : 0.807
   Validation AUC                : 0.780
   AUC on the hold-out test set  : 0.783   (the project asks for at least 0.55 / ideally 0.62)
+  Kaggle Private Score          : 0.78369
+  Kaggle Public Score           : 0.78369
   The gap between train and validation/test is small (about 0.03), and test is as
   good as validation, so the model is not overfitting.
 
@@ -92,3 +94,45 @@ We use the AUC: the probability that a randomly chosen defaulter gets a higher
 score than a randomly chosen client who repaid. It does not depend on a decision
 threshold, is not fooled by the imbalance, and is the metric of the Kaggle
 competition. 0.5 = random guessing, 1.0 = perfect ranking.
+
+6. INTERPRETABILITY
+-------------------
+- Global (which variables matter overall): results/model/feature_importance.png
+  and feature_importance.csv show the importance ("gain") of ALL 303 features.
+  The names come from the same list the model was trained with, so the mapping
+  is correct. The most important are the external scores (EXT_SOURCE_MEAN, _3,
+  _MIN, _2), then the credit term, credit/goods ratio and payment history.
+- Local (why THIS client got THIS score): scripts/explain.py computes SHAP
+  values and draws the force plot. Starting from the base value (typical score),
+  every variable pushes the score up (red) or down (blue). The force plot ends
+  exactly at the model's probability (the code checks this with an assertion).
+  Plotly charts show 16 raw variables of the client (not scaled) and compare them with
+  the other clients.
+
+Example clients (results/clients_outputs/):
+  client1_correct_train.html (client 304421): score 84.7%, real outcome: default.
+     Model is correct. Main reasons: very low external score 2 (0.0006) and
+     low mean of the external scores, 82% of his earlier applications were
+     refused and 48% of his past instalments were paid late.
+  client2_wrong_train.html (client 136391): score 0.7%, real outcome: default.
+     Model is WRONG. Why: the three external scores are high (0.80, 0.73, 0.80),
+     the client has a higher education, is a state servant (core staff), owns
+     a recent car and has a high income. All of these push the score down
+     strongly. The main red factor is the long past loan terms (42 payments on
+     average). The loan itself is large (983,299 = 2.6 years of income), but
+     the model gives this little weight compared with the very good external
+     scores. Nothing in the data signals a problem: the default was probably
+     caused by an event that is not in the data (job loss, illness...).
+     A model can only be as good as its data.
+  client_test.html (client 208550, Kaggle test set): score 1.8%, outcome unknown.
+     Low risk, mainly because of high external scores and higher education.
+
+7. POSSIBLE IMPROVEMENTS
+-----------------------------------
+Possible improvements:
+  - More feature engineering on the history files (e.g. last 6/12 months only,
+    trends, ratios between the past and the current loan).
+  - Hyper-parameter search (Optuna / cross-validation instead of one split).
+  - Average (ensemble) several models: LightGBM with other seeds, XGBoost,
+    CatBoost, logistic regression.
+  - Remove the ~190 features that have almost no importance.
