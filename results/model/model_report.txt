@@ -1,0 +1,94 @@
+MODEL REPORT - Credit scoring (Home Credit default risk)
+=========================================================
+
+1. GOAL
+-------
+For each client, predict the probability that he/she will NOT pay back the loan
+("default", TARGET = 1). The score must be explainable: we must be able to say
+WHICH variables made the score high or low.
+
+2. DATA AND SPLIT (what the model is trained on)
+-------------------------------------------------
+- application_train.csv: 307,511 clients with a known outcome (about 8% defaulted).
+- application_test.csv : 48,744 clients WITHOUT outcome (Kaggle test set).
+- 6 history files (bureau, bureau_balance, previous_application, POS_CASH_balance,
+  credit_card_balance, installments_payments), summarised to one row per client.
+
+Because the real answers of the Kaggle test set are secret, we split
+application_train.csv ONCE (fixed random seed, same share of defaulters in each part):
+
+  80% = 246,008 clients  "train set". The only data the model learns from.
+                         It is split again: 80% to fit the trees and 20%
+                         "validation" to decide when to stop training.
+  20% =  61,503 clients  "hold-out test set". Never used for training, tuning or
+                         early stopping. Used ONLY by predict.py for the final AUC.
+
+So the model is trained on the training set only, and the test AUC is honest.
+
+3. METHODOLOGY
+--------------
+Feature engineering (scripts/preprocess.py) - 303 features:
+  - main table: placeholder 365243 in DAYS_EMPLOYED replaced by "missing"; age and
+    years employed in years; ratios (credit/income, annuity/income, credit term,
+    credit/goods price, income per person); mean and min of the 3 external scores.
+  - history files: for each client, counts, means, maxima and sums (number of
+    loans at other banks, share of late months, share of refused applications,
+    share of late instalments, credit card utilisation, days past due...).
+  - text columns -> 0/1 columns (one-hot encoding).
+  - Missing values are left as they are: LightGBM handles them.
+  No scaling is needed for tree models. The feature engineering does not use the
+  target, so no information leaks from the answer into the features.
+  The list of feature names is saved inside model.pkl, so predictions always
+  use the same columns in the same order.
+
+Algorithm: LightGBM (gradient boosted decision trees).
+  Many small decision trees are built one after the other; each new tree corrects
+  the mistakes of the previous ones. Reasons for this choice:
+  - works very well on tabular data with many columns and missing values;
+  - fast, even with 300+ features and 250k rows;
+  - fully compatible with SHAP (exact explanations for tree models), which gives
+    the global and per-client explanations required by the project.
+
+Settings (see PARAMS in scripts/train.py): learning rate 0.05, 12 leaves per tree,
+at least 200 clients per leaf, each tree sees 70% of the rows and 40% of the
+columns, L1 penalty 2, L2 penalty 10.
+
+4. OVERFITTING: MEASURES AND PROOF
+----------------------------------
+Overfitting = the model memorises the training clients and fails on new clients.
+Measures taken:
+  a) Regularisation: small trees, minimum clients per leaf, L1/L2 penalties,
+     random sub-sampling of rows and columns, small learning rate.
+  b) Early stopping: training stops when the validation AUC has not improved by at
+     least 0.0002 for 50 trees in a row. The best number of trees is then kept.
+  c) A hold-out test set that is never used to take any decision.
+
+Learning curves (results/model/learning_curves.png):
+  - AUC vs number of trees. The training AUC keeps rising slowly, but the
+    validation AUC flattens out after a few hundred trees. The model stopped at
+    390 trees (red dashed line), exactly where the validation curve is flat:
+    more trees would only improve the training score (= memorisation) for a gain
+    of less than 0.0002 AUC per 50 trees on validation. The validation curve never
+    goes down, so there is no sign of overfitting before the stop.
+  - AUC vs training set size: when more clients are used, the training AUC goes
+    down (0.91 -> 0.81) and the validation AUC goes up (0.76 -> 0.78): the two
+    curves come together. This is the typical picture of a model that learns
+    general patterns, not individual clients.
+
+Results:
+  Train AUC (at 390 trees)      : 0.807
+  Validation AUC                : 0.780
+  AUC on the hold-out test set  : 0.783   (the project asks for at least 0.55 / ideally 0.62)
+  The gap between train and validation/test is small (about 0.03), and test is as
+  good as validation, so the model is not overfitting.
+
+5. WHY ACCURACY SHOULD NOT BE USED HERE
+---------------------------------------
+Only 8% of the clients default. A "model" that always answers "this client will
+repay" would be right for 92% of the clients (the real hold-out accuracy of our
+model with a 0.5 threshold is 92.0%, almost the same!) while detecting ZERO
+defaulters. Accuracy hides the thing we care about.
+We use the AUC: the probability that a randomly chosen defaulter gets a higher
+score than a randomly chosen client who repaid. It does not depend on a decision
+threshold, is not fooled by the imbalance, and is the metric of the Kaggle
+competition. 0.5 = random guessing, 1.0 = perfect ranking.
